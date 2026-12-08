@@ -2,12 +2,12 @@
 
 import { useEffect, useState } from 'react'
 import { TODAY, addDays, dayMonth, inr, weekdayShort } from '@/lib/format'
-import { useStudio } from '@/components/studio-provider'
+import { useAccount } from '@/components/studio-provider'
 
 type Range = 7 | 30
 
 export function AnalyticsPanel() {
-  const { shop } = useStudio()
+  const account = useAccount()
   const [range, setRange] = useState<Range>(7)
   const [grown, setGrown] = useState(false)
 
