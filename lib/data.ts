@@ -1,3 +1,4 @@
+
 export type ThemeKey = 'chai' | 'bakery' | 'flower' | 'grocery' | 'clothing'
 export type Lang = 'en' | 'hi'
 export type Tone = 'friendly' | 'festive' | 'urgent'
@@ -37,6 +38,7 @@ export type Account = {
   products: Product[]
   plan: PlanDay[]
   offers: Offer[]
+  applied: boolean[]
   segments: number[]
   customers: Customer[]
   /** Orders per day for the last 30 days. Index 29 is today. */
@@ -176,6 +178,7 @@ export const TEMPLATES: Record<ThemeKey, Template> = {
 }
 
 export type PageKey = 'profile' | 'generator' | 'planner' | 'segments' | 'offers' | 'analytics' | 'improve'
+
 export const PAGES: { key: PageKey; label: string; title: string; desc: string }[] = [
   { key: 'profile', label: 'Profile & products', title: 'Your shop', desc: 'Tell MarketMate about your shop once. Every post, plan and offer is written from this.' },
   { key: 'generator', label: 'Write a post', title: 'AI content writer', desc: 'Pick a product, a tone and a language. Get a ready-to-send WhatsApp, Instagram or SMS message.' },
@@ -200,44 +203,110 @@ function expandOrders(week: number[]) {
 export function seedAccount(theme: ThemeKey): Account {
   const t = TEMPLATES[theme]
   const products = t.products.map((p, i) => ({ ...p, id: `${theme}-p${i}` }))
+
   return {
     phone: t.phone,
     profile: {
-      name: t.name, owner: t.owner, city: t.city, whatsapp: t.phone, peak: t.peak, peakTime: t.peakTime, about: t.about,
-      category: t.category, customType: '', theme,
+      name: t.name,
+      owner: t.owner,
+      city: t.city,
+      whatsapp: t.phone,
+      peak: t.peak,
+      peakTime: t.peakTime,
+      about: t.about,
+      category: t.category,
+      customType: '',
+      theme,
     },
     products,
-    plan: t.ideas.map((idea, i) => ({ idea: i < 3 ? idea : '', channel: CHANNELS[i % 3], time: i === 1 ? '14:00' : t.peakTime, done: i < 2 })),
+    plan: t.ideas.map((idea, i) => ({
+      idea: i < 3 ? idea : '',
+      channel: CHANNELS[i % 3],
+      time: i === 1 ? '14:00' : t.peakTime,
+      done: i < 2,
+    })),
     offers: [
-      { id: `${theme}-o1`, title: `${products[0].name} happy hour`, type: 'percent', value: 10, segment: SEGMENTS[0].name, until: '2026-12-20', code: 'HAPPY10', active: true },
-      { id: `${theme}-o2`, title: 'Weekend family pack', type: 'flat', value: 50, segment: SEGMENTS[1].name, until: '2026-12-31', code: 'WEEKEND50', active: false },
+      {
+        id: `${theme}-o1`,
+        title: `${products[0].name} happy hour`,
+        type: 'percent',
+        value: 10,
+        segment: SEGMENTS[0].name,
+        until: '2026-12-20',
+        code: 'HAPPY10',
+        active: true,
+      },
+      {
+        id: `${theme}-o2`,
+        title: 'Weekend family pack',
+        type: 'flat',
+        value: 50,
+        segment: SEGMENTS[1].name,
+        until: '2026-12-31',
+        code: 'WEEKEND50',
+        active: false,
+      },
     ],
+    applied: [false, false, false],
     segments: [...t.segments],
     customers: [],
     orders: expandOrders(t.orders),
   }
 }
 
-export type SignupDetails = { owner: string; name: string; city: string; category: string; customType: string; theme: ThemeKey }
+export type SignupDetails = {
+  owner: string
+  name: string
+  city: string
+  category: string
+  customType: string
+  theme: ThemeKey
+}
 
 export function createAccount(phone: string, d: SignupDetails): Account {
   const t = TEMPLATES[d.theme]
+
   return {
     phone,
     profile: {
-      name: d.name, owner: d.owner, city: d.city, whatsapp: phone, peak: t.peak, peakTime: t.peakTime, about: '',
-      category: d.category, customType: d.customType, theme: d.theme,
+      name: d.name,
+      owner: d.owner,
+      city: d.city,
+      whatsapp: phone,
+      peak: t.peak,
+      peakTime: t.peakTime,
+      about: '',
+      category: d.category,
+      customType: d.customType,
+      theme: d.theme,
     },
-    products: t.products.slice(0, 2).map((p) => ({ ...p, id: uid('p'), tag: 'Sample' })),
-    plan: Array.from({ length: 7 }, (_, i) => ({ idea: '', channel: CHANNELS[i % 3], time: t.peakTime, done: false })),
+    products: t.products.slice(0, 2).map((p) => ({
+      ...p,
+      id: uid('p'),
+      tag: 'Sample',
+    })),
+    plan: Array.from({ length: 7 }, (_, i) => ({
+      idea: '',
+      channel: CHANNELS[i % 3],
+      time: t.peakTime,
+      done: false,
+    })),
     offers: [],
+    applied: [false, false, false],
     segments: [0, 0, 0, 0],
     customers: [],
     orders: Array(30).fill(0),
   }
 }
 
-export const DEMO_ACCOUNTS = THEMES.map((t) => ({ theme: t.key, phone: TEMPLATES[t.key].phone, name: TEMPLATES[t.key].name }))
+export const DEMO_ACCOUNTS = THEMES.map((t) => ({
+  theme: t.key,
+  phone: TEMPLATES[t.key].phone,
+  name: TEMPLATES[t.key].name,
+}))
 
-export const formatPhone = (digits: string) => (digits.length === 10 ? `${digits.slice(0, 5)} ${digits.slice(5)}` : digits)
-export const cleanPhone = (raw: string) => raw.replace(/\D/g, '').replace(/^(91|0)(?=\d{10}$)/, '')
+export const formatPhone = (digits: string) =>
+  digits.length === 10 ? `${digits.slice(0, 5)} ${digits.slice(5)}` : digits
+
+export const cleanPhone = (raw: string) =>
+  raw.replace(/\D/g, '').replace(/^(91|0)(?=\d{10}$)/, '')
