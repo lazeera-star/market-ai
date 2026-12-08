@@ -1,7 +1,7 @@
 import json
 from flask import Blueprint, current_app, flash, g, jsonify, redirect, render_template, request, url_for
 from routes.auth import login_required
-from seed import seed_for_business
+from services.seed import seed_for_business
 from services.ai import AIServiceError, check_rate_limit, generate_json
 from services.db import get_db
 from services.security import clean_text

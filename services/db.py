@@ -33,8 +33,11 @@ def close_db(_exc: BaseException | None = None) -> None:
         db.close()
 
 
-def init_db(app: Flask) -> None:
-    db_path = get_db_path(app)
+def init_db(app: Flask | None = None) -> None:
+    init_db_path(get_db_path(app))
+
+
+def init_db_path(db_path: str) -> None:
     if db_path != ":memory:":
         os.makedirs(os.path.dirname(db_path), exist_ok=True)
     conn = sqlite3.connect(db_path)

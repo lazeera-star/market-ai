@@ -4,7 +4,7 @@ import re
 import sqlite3
 import pytest
 from app import create_app
-from seed import seed_demo_data
+from services.seed import seed_demo_data
 from services import ai as ai_service
 
 
