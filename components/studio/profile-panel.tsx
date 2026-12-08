@@ -70,7 +70,7 @@ function ProfileForm() {
             onChange={(e) => setTheme(e.target.value as ThemeKey)}
           >
             {THEMES.map((t) => (
-              <option key={t.key} value={t.key}>{BIZ[t.key].label}</option>
+              <option key={t.key} value={t.key}>{t.label}</option>
             ))}
           </select>
           <p id="pfTypeHint" className="hint">Changes your studio colours and sample content.</p>
