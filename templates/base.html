@@ -14,6 +14,7 @@
       <a class="brand" href="{{ url_for('business.index') }}">MarketMate AI</a>
       <nav aria-label="Primary navigation" class="main-nav">
         {% if session.get('user_id') %}
+          <a href="{{ url_for('analytics.dashboard') }}">Dashboard</a>
           <a href="{{ url_for('business.profile') }}">Profile</a>
           <a href="{{ url_for('ai.captions_page') }}">Captions</a>
           <a href="{{ url_for('ai.campaigns_page') }}">7-Day Plan</a>

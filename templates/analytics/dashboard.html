@@ -1,0 +1,186 @@
+{% extends "base.html" %}
+{% block title %}Analytics Dashboard · MarketMate AI{% endblock %}
+
+{% block content %}
+<div class="dashboard-stack">
+  <section class="card" aria-labelledby="dash-heading">
+    <div class="header-row dash-top">
+      <div>
+        <h1 id="dash-heading">Marketing Dashboard</h1>
+        <p class="muted">
+          {% if business %}
+            {{ business['name'] }} · {{ business['city'] }}
+          {% else %}
+            Complete your business profile to track campaigns.
+          {% endif %}
+        </p>
+      </div>
+      {% if business and not campaigns %}
+        <form method="post" action="{{ url_for('analytics.load_sample_data') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn-primary">Load Sample Data</button>
+        </form>
+      {% endif %}
+    </div>
+
+    <div class="kpi-grid" aria-label="Campaign totals">
+      <div class="kpi-box">
+        <p class="muted">Total Reach</p>
+        <p class="kpi-value">{{ totals['reach'] }}</p>
+      </div>
+      <div class="kpi-box">
+        <p class="muted">Total Clicks</p>
+        <p class="kpi-value">{{ totals['clicks'] }}</p>
+      </div>
+      <div class="kpi-box">
+        <p class="muted">Conversions</p>
+        <p class="kpi-value">{{ totals['conversions'] }}</p>
+      </div>
+      <div class="kpi-box">
+        <p class="muted">Click-to-Order Rate</p>
+        <p class="kpi-value">{{ totals['conv_pct'] }}%</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="workspace-grid">
+    <section class="card" aria-labelledby="seg-chart-heading">
+      <h2 id="seg-chart-heading">Customer Segments Breakdown</h2>
+      <div class="chart-frame">
+        <canvas
+          id="segments-chart"
+          role="img"
+          aria-label="Doughnut chart showing customer segment audience sizes"
+        ></canvas>
+      </div>
+      <p class="chart-summary">
+        {% if segments %}
+          Text summary: {{ segments | length }} segments totaling {{ totals['audience'] }} local contacts —
+          {% for s in segments %}
+            {{ s['name'] }} ({{ s['audience_size'] }} via {{ s['preferred_channel'] }}){% if not loop.last %}; {% endif %}
+          {% endfor %}.
+        {% else %}
+          Text summary: No customer segments saved yet. Generate segments or load sample data.
+        {% endif %}
+      </p>
+    </section>
+
+    <section class="card" aria-labelledby="camp-chart-heading">
+      <h2 id="camp-chart-heading">Campaign Performance</h2>
+      <div class="chart-frame">
+        <canvas
+          id="campaigns-chart"
+          role="img"
+          aria-label="Bar chart comparing reach, clicks, and conversions across campaigns"
+        ></canvas>
+      </div>
+      <p class="chart-summary">
+        {% if campaigns %}
+          Text summary: {{ campaigns | length }} campaigns generated {{ totals['reach'] }} reach, {{ totals['clicks'] }} clicks ({{ totals['ctr_pct'] }}% CTR), and {{ totals['conversions'] }} conversions.
+          {% if top_campaign %}
+            Top converting campaign: {{ top_campaign['title'] }} ({{ top_campaign['conversions'] }} conversions).
+          {% endif %}
+        {% else %}
+          Text summary: No campaign metrics recorded yet.
+        {% endif %}
+      </p>
+    </section>
+  </div>
+
+  <div class="workspace-grid">
+    <section class="card" aria-labelledby="ledger-heading">
+      <h2 id="ledger-heading">Campaign Results</h2>
+      <p class="muted">Click Improve on any campaign to get 3 Gemini recommendations from its live stats.</p>
+
+      {% if campaigns %}
+        <div class="table-wrap">
+          <table>
+            <caption>Tracked campaigns with reach, clicks, conversions, and AI optimization</caption>
+            <thead>
+              <tr>
+                <th scope="col">Campaign</th>
+                <th scope="col" class="num">Reach</th>
+                <th scope="col" class="num">Clicks</th>
+                <th scope="col" class="num">Conv.</th>
+                <th scope="col">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for c in campaigns %}
+                <tr>
+                  <td>
+                    <strong>{{ c['title'] }}</strong><br>
+                    <span class="muted">{{ c['channel'] }}</span>
+                  </td>
+                  <td class="num">{{ c['reach'] }}</td>
+                  <td class="num">{{ c['clicks'] }}</td>
+                  <td class="num">{{ c['conversions'] }}</td>
+                  <td>
+                    <button
+                      type="button"
+                      class="btn-primary btn-sm"
+                      data-improve-id="{{ c['id'] }}"
+                      data-improve-url="{{ url_for('analytics.improve_campaign') }}"
+                      data-csrf="{{ csrf_token() }}"
+                    >
+                      Improve
+                    </button>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="empty-state">No campaigns yet. Load sample data above or add one below.</p>
+      {% endif %}
+
+      <form method="post" action="{{ url_for('analytics.add_campaign_metrics') }}" class="stack-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <h3>Log Campaign Metrics</h3>
+        <div class="field-row">
+          <div class="field">
+            <label for="m-title">Campaign Title</label>
+            <input id="m-title" name="title" type="text" required maxlength="120" placeholder="Weekend Chai Offer">
+          </div>
+          <div class="field field-narrow">
+            <label for="m-channel">Channel</label>
+            <select id="m-channel" name="channel">
+              <option value="WhatsApp">WhatsApp</option>
+              <option value="Instagram">Instagram</option>
+              <option value="In-Store">In-Store</option>
+            </select>
+          </div>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="m-reach">Reach</label>
+            <input id="m-reach" name="reach" type="number" min="0" value="500" required>
+          </div>
+          <div class="field">
+            <label for="m-clicks">Clicks</label>
+            <input id="m-clicks" name="clicks" type="number" min="0" value="85" required>
+          </div>
+          <div class="field">
+            <label for="m-conv">Conversions</label>
+            <input id="m-conv" name="conversions" type="number" min="0" value="22" required>
+          </div>
+        </div>
+        <button type="submit" class="btn-secondary">Save Campaign Stats</button>
+      </form>
+    </section>
+
+    <section class="card" aria-labelledby="improve-heading">
+      <h2 id="improve-heading">AI Improvement Suggestions</h2>
+      <div id="improve-live" class="ai-results" aria-live="polite" aria-busy="false">
+        <p class="muted">Select Improve next to any campaign to receive 3 actionable recommendations.</p>
+      </div>
+    </section>
+  </div>
+</div>
+
+<script id="segments-chart-data" type="application/json">{{ segments_chart_json | safe }}</script>
+<script id="campaigns-chart-data" type="application/json">{{ campaigns_chart_json | safe }}</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
+<script src="{{ url_for('static', filename='js/dashboard.js') }}" defer></script>
+{% endblock %}

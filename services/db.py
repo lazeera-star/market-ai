@@ -74,6 +74,7 @@ def init_db(app: Flask) -> None:
                 name TEXT NOT NULL,
                 description TEXT NOT NULL,
                 preferred_channel TEXT NOT NULL DEFAULT 'WhatsApp',
+                audience_size INTEGER NOT NULL DEFAULT 100,
                 created_at TEXT NOT NULL DEFAULT (datetime('now'))
             );
 
@@ -82,7 +83,11 @@ def init_db(app: Flask) -> None:
                 business_id INTEGER NOT NULL REFERENCES businesses(id) ON DELETE CASCADE,
                 title TEXT NOT NULL,
                 goal TEXT NOT NULL,
-                plan_json TEXT NOT NULL,
+                channel TEXT NOT NULL DEFAULT 'WhatsApp',
+                plan_json TEXT NOT NULL DEFAULT '[]',
+                reach INTEGER NOT NULL DEFAULT 0,
+                clicks INTEGER NOT NULL DEFAULT 0,
+                conversions INTEGER NOT NULL DEFAULT 0,
                 created_at TEXT NOT NULL DEFAULT (datetime('now'))
             );
 
@@ -109,6 +114,17 @@ def init_db(app: Flask) -> None:
             );
             """
         )
+        _ensure_column(conn, "segments", "audience_size", "INTEGER NOT NULL DEFAULT 100")
+        _ensure_column(conn, "campaigns", "channel", "TEXT NOT NULL DEFAULT 'WhatsApp'")
+        _ensure_column(conn, "campaigns", "reach", "INTEGER NOT NULL DEFAULT 0")
+        _ensure_column(conn, "campaigns", "clicks", "INTEGER NOT NULL DEFAULT 0")
+        _ensure_column(conn, "campaigns", "conversions", "INTEGER NOT NULL DEFAULT 0")
         conn.commit()
     finally:
         conn.close()
+
+
+def _ensure_column(conn: sqlite3.Connection, table: str, column: str, definition: str) -> None:
+    cols = {row[1] for row in conn.execute(f"PRAGMA table_info({table})").fetchall()}
+    if column not in cols:
+        conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")

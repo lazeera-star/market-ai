@@ -258,3 +258,60 @@ def test_ai_routes_and_rate_limit(client, monkeypatch):
         headers={"X-CSRF-Token": cap_token},
     )
     assert limited.status_code == 429
+
+
+def test_dashboard_seed_and_improve_endpoint(client, monkeypatch):
+    test_client, db_file = client
+    from seed import seed_demo_data
+
+    # Run seed script against test database
+    seed_app = create_app(
+        {
+            "TESTING": True,
+            "SQLITE_DB_PATH": str(db_file),
+            "SECRET_KEY": "test-secret-key",
+        }
+    )
+    seed_demo_data(seed_app)
+
+    login_page = test_client.get("/login")
+    login_token = _extract_csrf(login_page.get_data(as_text=True))
+    res = test_client.post(
+        "/login",
+        data={"csrf_token": login_token, "email": "demo@marketmate.in", "password": "demo12345"},
+        follow_redirects=True,
+    )
+    assert res.status_code == 200
+
+    dash = test_client.get("/dashboard")
+    html = dash.get_data(as_text=True)
+    assert dash.status_code == 200
+    assert 'id="segments-chart"' in html
+    assert 'id="campaigns-chart"' in html
+    assert "Text summary:" in html
+    assert "Improve" in html
+
+    conn = sqlite3.connect(db_file)
+    campaign_id = conn.execute("SELECT id FROM campaigns LIMIT 1").fetchone()[0]
+    conn.close()
+
+    monkeypatch.setattr(
+        "routes.analytics.generate_json",
+        lambda _p, cache_key=None: {
+            "suggestions": [
+                "Send WhatsApp broadcast 30 mins earlier",
+                "Add ₹299 buddy combo option",
+                "Highlight limited evening batch",
+            ]
+        },
+    )
+
+    dash_token = _extract_csrf(html)
+    imp_res = test_client.post(
+        "/api/ai/improve",
+        json={"campaign_id": campaign_id},
+        headers={"X-CSRF-Token": dash_token},
+    )
+    assert imp_res.status_code == 200
+    body = imp_res.get_json()
+    assert len(body["suggestions"]) == 3
