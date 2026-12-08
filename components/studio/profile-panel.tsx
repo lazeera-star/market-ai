@@ -3,47 +3,81 @@
 
 import { useEffect, useState } from 'react'
 import { THEMES, type ThemeKey } from '@/lib/data'
-import { useAccount, useStudio } from '@/components/studio-provider'
+import { useStudio, useAccount } from '@/components/studio-provider'
 import { ProductsPanel } from './products-panel'
 
 export function ProfilePanel() {
-  const account = useAccount()
-  const { update, theme, setPreviewTheme, announce } = useStudio()
+  const { theme } = useStudio()
 
-  const [name, setName] = useState(account.profile.name)
-  const [owner, setOwner] = useState(account.profile.owner)
-  const [city, setCity] = useState(account.profile.city)
-  const [whatsapp, setWhatsapp] = useState(account.profile.whatsapp)
-  const [peak, setPeak] = useState(account.profile.peak)
-  const [about, setAbout] = useState(account.profile.about)
+  return (
+    <section
+      className="page-enter grid gap-6 xl:grid-cols-[1.1fr_1fr]"
+      aria-label="Business profile and products"
+    >
+      <ProfileForm key={theme} />
+      <ProductsPanel />
+    </section>
+  )
+}
+
+function ProfileForm() {
+  const account = useAccount()
+  const { update, theme, setPreviewTheme } = useStudio()
+
+  const [form, setForm] = useState(() => ({
+    name: account.profile.name,
+    owner: account.profile.owner,
+    city: account.profile.city,
+    phone: account.profile.whatsapp,
+    peak: account.profile.peak,
+    about: account.profile.about,
+  }))
+
+  const [status, setStatus] = useState('')
 
   useEffect(() => {
-    setName(account.profile.name)
-    setOwner(account.profile.owner)
-    setCity(account.profile.city)
-    setWhatsapp(account.profile.whatsapp)
-    setPeak(account.profile.peak)
-    setAbout(account.profile.about)
+    setForm({
+      name: account.profile.name,
+      owner: account.profile.owner,
+      city: account.profile.city,
+      phone: account.profile.whatsapp,
+      peak: account.profile.peak,
+      about: account.profile.about,
+    })
   }, [account])
 
-  function saveProfile() {
+  const field = (key: keyof typeof form) => ({
+    value: form[key],
+    onChange: (
+      e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
+    ) => {
+      setForm((f) => ({ ...f, [key]: e.target.value }))
+      setStatus('')
+    },
+  })
+
+  function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault()
+
     update((a) => ({
       ...a,
       profile: {
         ...a.profile,
-        name: name.trim(),
-        owner: owner.trim(),
-        city: city.trim(),
-        whatsapp: whatsapp.trim(),
-        peak,
-        about: about.trim(),
+        name: form.name.trim() || a.profile.name,
+        owner: form.owner.trim(),
+        city: form.city.trim(),
+        whatsapp: form.phone.trim(),
+        peak: form.peak.trim(),
+        about: form.about.trim(),
       },
     }))
 
-    announce('Business profile saved.')
+    setStatus('Profile saved.')
   }
 
-  function changeTheme(nextTheme: ThemeKey) {
+  function handleThemeChange(value: string) {
+    const nextTheme = value as ThemeKey
+
     setPreviewTheme(nextTheme)
 
     update((a) => ({
@@ -53,118 +87,96 @@ export function ProfilePanel() {
         theme: nextTheme,
       },
     }))
-
-    announce('Theme updated.')
   }
 
   return (
-    <div className="space-y-6">
-      <section className="rounded-2xl border p-5">
-        <div className="mb-5">
-          <h2 className="text-xl font-semibold">Business profile</h2>
-          <p className="text-sm text-muted-foreground">
-            Manage your shop details and business information.
+    <form
+      onSubmit={handleSubmit}
+      className="card flex flex-col gap-5 p-5 md:p-6"
+    >
+      <h2 className="display text-2xl">About your shop</h2>
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div>
+          <label htmlFor="pfName" className="label">Shop name</label>
+          <input
+            id="pfName"
+            className="input"
+            required
+            {...field('name')}
+          />
+        </div>
+
+        <div>
+          <label htmlFor="pfOwner" className="label">Owner name</label>
+          <input
+            id="pfOwner"
+            className="input"
+            {...field('owner')}
+          />
+        </div>
+
+        <div>
+          <label htmlFor="pfType" className="label">Business type</label>
+          <select
+            id="pfType"
+            className="input"
+            aria-describedby="pfTypeHint"
+            value={theme}
+            onChange={(e) => handleThemeChange(e.target.value)}
+          >
+            {THEMES.map((t) => (
+              <option key={t.key} value={t.key}>
+                {t.label}
+              </option>
+            ))}
+          </select>
+          <p id="pfTypeHint" className="hint">
+            Changes your studio colours and sample content.
           </p>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <label className="space-y-1">
-            <span className="text-sm font-medium">Business name</span>
-            <input
-              className="w-full rounded-lg border bg-background px-3 py-2"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-            />
-          </label>
-
-          <label className="space-y-1">
-            <span className="text-sm font-medium">Owner name</span>
-            <input
-              className="w-full rounded-lg border bg-background px-3 py-2"
-              value={owner}
-              onChange={(e) => setOwner(e.target.value)}
-            />
-          </label>
-
-          <label className="space-y-1">
-            <span className="text-sm font-medium">City</span>
-            <input
-              className="w-full rounded-lg border bg-background px-3 py-2"
-              value={city}
-              onChange={(e) => setCity(e.target.value)}
-            />
-          </label>
-
-          <label className="space-y-1">
-            <span className="text-sm font-medium">WhatsApp number</span>
-            <input
-              className="w-full rounded-lg border bg-background px-3 py-2"
-              value={whatsapp}
-              onChange={(e) => setWhatsapp(e.target.value)}
-            />
-          </label>
-
-          <label className="space-y-1 sm:col-span-2">
-            <span className="text-sm font-medium">Peak business time</span>
-            <input
-              className="w-full rounded-lg border bg-background px-3 py-2"
-              value={peak}
-              onChange={(e) => setPeak(e.target.value)}
-            />
-          </label>
-
-          <label className="space-y-1 sm:col-span-2">
-            <span className="text-sm font-medium">About your business</span>
-            <textarea
-              className="w-full rounded-lg border bg-background px-3 py-2"
-              rows={3}
-              value={about}
-              onChange={(e) => setAbout(e.target.value)}
-            />
-          </label>
+        <div>
+          <label htmlFor="pfCity" className="label">City</label>
+          <input id="pfCity" className="input" {...field('city')} />
         </div>
 
-        <button
-          type="button"
-          onClick={saveProfile}
-          className="mt-5 rounded-lg bg-primary px-5 py-2.5 font-medium text-primary-foreground"
-        >
-          Save changes
+        <div>
+          <label htmlFor="pfPhone" className="label">WhatsApp number</label>
+          <input
+            id="pfPhone"
+            className="input"
+            inputMode="tel"
+            {...field('phone')}
+          />
+        </div>
+
+        <div>
+          <label htmlFor="pfPeak" className="label">Busiest hours</label>
+          <input id="pfPeak" className="input" {...field('peak')} />
+        </div>
+      </div>
+
+      <div>
+        <label htmlFor="pfAbout" className="label">
+          Describe your shop in one line
+        </label>
+        <textarea
+          id="pfAbout"
+          rows={3}
+          className="input leading-relaxed"
+          {...field('about')}
+        />
+      </div>
+
+      <div className="flex flex-wrap items-center gap-3">
+        <button className="btn btn-primary" type="submit">
+          Save profile
         </button>
-      </section>
-
-      <section className="rounded-2xl border p-5">
-        <h2 className="text-xl font-semibold">Choose your theme</h2>
-        <p className="mb-4 text-sm text-muted-foreground">
-          Select a look that matches your business.
+        <p className="text-sm font-semibold" aria-live="polite">
+          {status}
         </p>
-
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          {THEMES.map((item) => (
-            <button
-              key={item.key}
-              type="button"
-              onClick={() => changeTheme(item.key)}
-              className={`rounded-xl border p-3 text-left transition ${
-                theme === item.key
-                  ? 'border-primary ring-2 ring-primary'
-                  : 'hover:border-primary/50'
-              }`}
-            >
-              <div
-                className="mb-2 h-10 rounded-lg"
-                style={{ background: item.swatch }}
-              />
-              <span className="text-sm font-medium">{item.label}</span>
-              {theme === item.key && (
-                <span className="ml-2 text-xs text-primary">Selected</span>
-              )}
-            </button>
-          ))}
-        </div>
-      </section>
-
-      <ProductsPanel />
-    </div>
+      </div>
+    </form>
   )
 }
