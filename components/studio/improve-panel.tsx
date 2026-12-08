@@ -1,14 +1,19 @@
+
 'use client'
 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import type { Offer, ShopState } from '@/lib/data'
-import { useStudio } from '@/components/studio-provider'
+import type { Account, Offer } from '@/lib/data'
+import { useAccount, useStudio } from '@/components/studio-provider'
 
-function suggestions(shop: ShopState) {
-  const b = shop.biz
-  const p0 = b.products[0]
-  const p1 = b.products[Math.min(2, b.products.length - 1)]
+function suggestions(account: Account) {
+  const b = account.profile
+  const p0 = account.products[0]
+  const p1 = account.products[Math.min(2, account.products.length - 1)] ?? p0
+
+  const productName0 = p0?.name ?? 'your product'
+  const productName1 = p1?.name ?? productName0
+
   return [
     {
       impact: 'High impact',
@@ -20,7 +25,7 @@ function suggestions(shop: ShopState) {
     },
     {
       impact: 'Medium impact',
-      title: `Sell ${p0.name} and ${p1.name} as a combo`,
+      title: `Sell ${productName0} and ${productName1} as a combo`,
       why: 'About 4 in 10 customers who buy one also ask for the other. A small combo discount nudges the rest.',
       action: 'Create combo offer',
       done: 'Combo offer created',
@@ -28,7 +33,7 @@ function suggestions(shop: ShopState) {
     },
     {
       impact: 'High impact',
-      title: `Win back ${b.segments[3]} customers you haven't seen in 30 days`,
+      title: `Win back ${account.segments[3] ?? 0} customers you haven't seen in 30 days`,
       why: 'A personal WhatsApp message with a deadline usually brings back about 1 in 5 quiet customers.',
       action: 'Write win-back message',
       done: 'Message drafted',
@@ -38,17 +43,36 @@ function suggestions(shop: ShopState) {
 }
 
 export function ImprovePanel() {
-  const { shop, updateShop, setGen, announce } = useStudio()
+  const account = useAccount()
+  const { update, setGen, announce } = useStudio()
   const router = useRouter()
-  const items = suggestions(shop)
+
+  const items = suggestions(account)
 
   function apply(i: number) {
-    updateShop((s) => {
-      const applied = s.applied.map((a, j) => (j === i ? true : a))
-      if (i === 0) return { ...s, applied, plan: s.plan.map((d) => ({ ...d, time: s.biz.peakTime })) }
+    update((a) => {
+      const applied = [...(a.applied ?? [false, false, false])]
+      applied[i] = true
+
+      if (i === 0) {
+        return {
+          ...a,
+          applied,
+          plan: a.plan.map((d) => ({
+            ...d,
+            time: a.profile.peakTime,
+          })),
+        }
+      }
+
       if (i === 1) {
-        const p0 = s.biz.products[0]
-        const p1 = s.biz.products[Math.min(2, s.biz.products.length - 1)]
+        const p0 = a.products[0]
+        const p1 = a.products[Math.min(2, a.products.length - 1)] ?? p0
+
+        if (!p0 || !p1) {
+          return { ...a, applied }
+        }
+
         const combo: Offer = {
           id: `combo${Date.now()}`,
           title: `${p0.name} + ${p1.name} combo`,
@@ -59,39 +83,81 @@ export function ImprovePanel() {
           code: 'COMBO',
           active: true,
         }
-        return { ...s, applied, offers: [combo, ...s.offers] }
+
+        return {
+          ...a,
+          applied,
+          offers: [combo, ...a.offers],
+        }
       }
-      return { ...s, applied }
+
+      return { ...a, applied }
     })
+
     if (i === 2) {
       setGen({ audience: 3, tone: 'urgent', variant: 0 })
       router.push('/studio/generator')
       return
     }
+
     announce(items[i].done)
   }
 
   return (
-    <section className="page-enter flex flex-col gap-4" aria-label="Improve suggestions">
+    <section
+      className="page-enter flex flex-col gap-4"
+      aria-label="Improve suggestions"
+    >
       <ol className="grid gap-4 lg:grid-cols-3">
         {items.map((s, i) => {
-          const applied = shop.applied[i]
+          const isApplied = account.applied?.[i] ?? false
+
           return (
-            <li key={s.action} className={`card flex flex-col gap-4 p-5 md:p-6 ${applied ? 'patterned' : ''}`}>
+            <li
+              key={s.action}
+              className={`card flex flex-col gap-4 p-5 md:p-6 ${
+                isApplied ? 'patterned' : ''
+              }`}
+            >
               <div className="flex items-center justify-between gap-2">
-                <span className={`tag ${s.impact.startsWith('High') ? '' : 'tag-soft'}`}>{s.impact}</span>
-                <span className="text-sm font-semibold text-muted">Suggestion {i + 1} of 3</span>
+                <span
+                  className={`tag ${
+                    s.impact.startsWith('High') ? '' : 'tag-soft'
+                  }`}
+                >
+                  {s.impact}
+                </span>
+
+                <span className="text-sm font-semibold text-muted">
+                  Suggestion {i + 1} of 3
+                </span>
               </div>
-              <h2 className="display text-2xl leading-snug text-balance">{s.title}</h2>
+
+              <h2 className="display text-2xl leading-snug text-balance">
+                {s.title}
+              </h2>
+
               <p className="leading-relaxed text-muted">{s.why}</p>
+
               <div className="mt-auto flex flex-wrap items-center gap-2">
-                {applied ? (
+                {isApplied ? (
                   <>
-                    <p className="font-bold text-primary" role="status">{s.done}</p>
-                    <Link href={s.link.href} className="btn btn-ghost">{s.link.label}</Link>
+                    <p className="font-bold text-primary" role="status">
+                      {s.done}
+                    </p>
+
+                    <Link href={s.link.href} className="btn btn-ghost">
+                      {s.link.label}
+                    </Link>
                   </>
                 ) : (
-                  <button type="button" className="btn btn-primary" onClick={() => apply(i)}>{s.action}</button>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    onClick={() => apply(i)}
+                  >
+                    {s.action}
+                  </button>
                 )}
               </div>
             </li>
