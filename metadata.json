@@ -1,0 +1,6 @@
+{
+  "name": "MarketMate AI",
+  "description": "Smart marketing studio for Indian small businesses with English and Hinglish promo generation, customer segments, campaign tracking, and Chart.js analytics.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

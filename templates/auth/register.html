@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Register · MarketMate AI{% endblock %}
+
+{% block content %}
+<section class="card auth-card" aria-labelledby="register-heading">
+  <h1 id="register-heading">Create Business Account</h1>
+  <p class="muted">Set up your shop login to manage your profile and product catalog.</p>
+
+  <form method="post" action="{{ url_for('auth.register') }}" class="stack-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <div class="field">
+      <label for="reg-email">Email Address</label>
+      <input
+        id="reg-email"
+        name="email"
+        type="email"
+        required
+        autocomplete="email"
+        value="{{ email or '' }}"
+        placeholder="owner@yourshop.in"
+      >
+    </div>
+
+    <div class="field">
+      <label for="reg-password">Password (minimum 8 characters)</label>
+      <input
+        id="reg-password"
+        name="password"
+        type="password"
+        required
+        minlength="8"
+        autocomplete="new-password"
+      >
+    </div>
+
+    <button type="submit" class="btn-primary">Create Account</button>
+  </form>
+
+  <p class="auth-switch">
+    Already registered? <a href="{{ url_for('auth.login') }}">Sign in</a>
+  </p>
+</section>
+{% endblock %}
