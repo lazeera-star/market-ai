@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { BIZ, THEMES, type ThemeKey } from '@/lib/data'
+import { THEMES, type ThemeKey } from '@/lib/data'
 import { useStudio } from '@/components/studio-provider'
 import { ProductsPanel } from './products-panel'
 
