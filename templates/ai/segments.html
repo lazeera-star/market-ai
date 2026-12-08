@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}Customer Segments · MarketMate AI{% endblock %}
+
+{% block content %}
+<div class="workspace-grid">
+  <section class="card" aria-labelledby="segments-heading">
+    <h1 id="segments-heading">Customer Segments</h1>
+    <p class="muted">Generate 3–4 local buyer groups tailored to {{ business['city'] if business else 'your city' }}.</p>
+
+    {% if not business %}
+      <p class="flash flash-error">Complete your <a href="{{ url_for('business.profile') }}">Business Profile</a> first.</p>
+    {% else %}
+      <form
+        method="post"
+        action="{{ url_for('ai.generate_segments') }}"
+        data-ai-endpoint="{{ url_for('ai.generate_segments') }}"
+        data-ai-mode="segments"
+        data-target-id="segments-live"
+        class="stack-form"
+      >
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <div class="field">
+          <label for="seg-focus">Audience Focus (optional)</label>
+          <input
+            id="seg-focus"
+            name="focus"
+            type="text"
+            maxlength="160"
+            value="{{ business['target_audience'] if business else '' }}"
+            placeholder="e.g. College students, morning walkers, office teams"
+          >
+        </div>
+
+        <button type="submit" class="btn-primary">Generate 3–4 Customer Groups</button>
+      </form>
+    {% endif %}
+  </section>
+
+  <section class="card" aria-labelledby="segments-results-heading">
+    <h2 id="segments-results-heading">Target Segments</h2>
+    <div id="segments-live" class="ai-results" aria-live="polite" aria-busy="false">
+      {% if segments %}
+        {% for s in segments %}
+          <article class="result-item">
+            <h3 class="result-title">{{ s['name'] }}</h3>
+            <p class="result-meta">Preferred channel: {{ s['preferred_channel'] }}</p>
+            <p class="result-body">{{ s['description'] }}</p>
+          </article>
+        {% endfor %}
+      {% else %}
+        <p class="muted">Generate 3–4 customer segments to use in your offer recommendations.</p>
+      {% endif %}
+    </div>
+  </section>
+</div>
+{% endblock %}

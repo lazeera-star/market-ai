@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Offer Recommendations · MarketMate AI{% endblock %}
+
+{% block content %}
+<div class="workspace-grid">
+  <section class="card" aria-labelledby="offers-heading">
+    <h1 id="offers-heading">Offer Recommendations</h1>
+    <p class="muted">Create margin-safe discounts and combo codes matched to each customer segment.</p>
+
+    {% if not business %}
+      <p class="flash flash-error">Complete your <a href="{{ url_for('business.profile') }}">Business Profile</a> first.</p>
+    {% else %}
+      <form
+        method="post"
+        action="{{ url_for('ai.generate_offers') }}"
+        data-ai-endpoint="{{ url_for('ai.generate_offers') }}"
+        data-ai-mode="offers"
+        data-target-id="offers-live"
+        class="stack-form"
+      >
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <div class="field">
+          <label for="offer-seg">Customer Segment</label>
+          <select id="offer-seg" name="segment_id">
+            <option value="">All Saved Segments</option>
+            {% for s in segments %}
+              <option value="{{ s['id'] }}">{{ s['name'] }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="offer-margin">Margin Guardrail</label>
+          <input
+            id="offer-margin"
+            name="margin_note"
+            type="text"
+            maxlength="160"
+            value="Keep discount under 18% and prefer combos"
+          >
+        </div>
+
+        <button type="submit" class="btn-primary">Recommend Offers</button>
+      </form>
+    {% endif %}
+  </section>
+
+  <section class="card" aria-labelledby="offers-results-heading">
+    <h2 id="offers-results-heading">Recommended Offers</h2>
+    <div id="offers-live" class="ai-results" aria-live="polite" aria-busy="false">
+      {% if saved_offers %}
+        {% for o in saved_offers[:4] %}
+          <article class="result-item">
+            <p class="result-meta">{{ o['segment_name'] or 'All Buyers' }} · Code: {{ o['promo_code'] }}</p>
+            <h3 class="result-title">{{ o['title'] }} ({{ o['discount_text'] }})</h3>
+            <p class="result-body">{{ o['rationale'] }}</p>
+          </article>
+        {% endfor %}
+      {% else %}
+        <p class="muted">Generate segment-specific offers to boost conversions without hurting profit.</p>
+      {% endif %}
+    </div>
+  </section>
+</div>
+{% endblock %}

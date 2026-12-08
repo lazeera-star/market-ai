@@ -1,8 +1,10 @@
+from concurrent.futures import TimeoutError as FuturesTimeout
 import os
 import re
 import sqlite3
 import pytest
 from app import create_app
+from services import ai as ai_service
 
 
 def _extract_csrf(html: str) -> str:
@@ -13,6 +15,7 @@ def _extract_csrf(html: str) -> str:
 
 @pytest.fixture()
 def client(tmp_path):
+    ai_service.clear_ai_state()
     db_file = tmp_path / "instance" / "marketmate.db"
     app = create_app(
         {
@@ -36,7 +39,7 @@ def test_sqlite_instance_dir_and_tables_created(client):
         ).fetchall()
     }
     conn.close()
-    assert {"users", "businesses", "products"}.issubset(tables)
+    assert {"users", "businesses", "products", "segments", "campaigns", "captions", "offers"}.issubset(tables)
 
 
 def test_register_login_and_csrf_protection(client):
@@ -130,3 +133,128 @@ def test_business_profile_and_products_flow(client):
     assert prod_res.status_code == 200
     assert "Masala Chai &amp; Bun Maska" in body
     assert "₹149" in body
+
+
+def test_ai_json_fence_stripping_caching_and_timeout(monkeypatch):
+    ai_service.clear_ai_state()
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+    calls = {"count": 0}
+
+    def fake_call(_prompt: str, _key: str) -> str:
+        calls["count"] += 1
+        return '```json\n{"captions": ["Fresh chai!"], "hashtags": ["#Chai"]}\n```'
+
+    monkeypatch.setattr(ai_service, "_call_model", fake_call)
+    first = ai_service.generate_json("hello", cache_key="k1")
+    second = ai_service.generate_json("hello", cache_key="k1")
+    assert first == {"captions": ["Fresh chai!"], "hashtags": ["#Chai"]}
+    assert second == first
+    assert calls["count"] == 1
+
+    class TimeoutFuture:
+        def result(self, timeout=None):
+            raise FuturesTimeout()
+
+        def cancel(self):
+            return True
+
+    monkeypatch.setattr(ai_service._EXECUTOR, "submit", lambda *_a, **_kw: TimeoutFuture())
+    with pytest.raises(ai_service.AIServiceError) as exc:
+        ai_service.generate_json("timeout test")
+    assert exc.value.status_code == 504
+
+
+def test_ai_routes_and_rate_limit(client, monkeypatch):
+    test_client, db_file = client
+
+    reg_page = test_client.get("/register")
+    reg_token = _extract_csrf(reg_page.get_data(as_text=True))
+    test_client.post(
+        "/register",
+        data={"csrf_token": reg_token, "email": "shop@example.in", "password": "password123"},
+    )
+
+    prof_page = test_client.get("/profile")
+    prof_token = _extract_csrf(prof_page.get_data(as_text=True))
+    test_client.post(
+        "/profile",
+        data={
+            "csrf_token": prof_token,
+            "name": "Desi Bakes",
+            "business_type": "Café & Bakery",
+            "city": "Pune",
+            "target_audience": "Students and families",
+        },
+    )
+    prod_page = test_client.get("/profile")
+    prod_token = _extract_csrf(prod_page.get_data(as_text=True))
+    test_client.post(
+        "/products",
+        data={
+            "csrf_token": prod_token,
+            "product_name": "Kesar Chai",
+            "price_inr": "80",
+            "description": "Hot saffron tea",
+        },
+    )
+
+    conn = sqlite3.connect(db_file)
+    product_id = conn.execute("SELECT id FROM products LIMIT 1").fetchone()[0]
+    conn.close()
+
+    def fake_generate_json(prompt: str, cache_key=None, timeout_sec=20.0):
+        if "social captions" in prompt:
+            return {"captions": ["Garam chai time!"], "hashtags": ["#PuneChai"]}
+        if "7-day" in prompt:
+            return {"campaign_title": "Pune Tea Week", "days": [{"day": "Day 1", "channel": "WhatsApp", "action": "Send menu"}]}
+        if "customer segments" in prompt:
+            return {"segments": [{"name": "College Crowd", "description": "Evening chai lovers", "preferred_channel": "Instagram"}]}
+        return {"offers": [{"segment_name": "College Crowd", "title": "Chai Duo", "discount_text": "₹129", "promo_code": "CHAI129", "rationale": "High margin"}]}
+
+    monkeypatch.setattr("routes.ai.generate_json", fake_generate_json)
+
+    for path in ("/captions", "/campaigns", "/segments", "/offers"):
+        page = test_client.get(path)
+        assert page.status_code == 200
+        assert 'aria-live="polite"' in page.get_data(as_text=True)
+
+    cap_token = _extract_csrf(test_client.get("/captions").get_data(as_text=True))
+    cap_res = test_client.post(
+        "/api/ai/captions",
+        json={"product_id": product_id, "tone": "Warm & Friendly", "language": "Hindi"},
+        headers={"X-CSRF-Token": cap_token},
+    )
+    assert cap_res.status_code == 200
+    assert cap_res.get_json()["captions"] == ["Garam chai time!"]
+
+    camp_res = test_client.post(
+        "/api/ai/campaigns",
+        json={"goal": "Grow evening walk-ins"},
+        headers={"X-CSRF-Token": cap_token},
+    )
+    assert camp_res.status_code == 200
+    assert camp_res.get_json()["campaign_title"] == "Pune Tea Week"
+
+    seg_res = test_client.post(
+        "/api/ai/segments",
+        json={"focus": "Students"},
+        headers={"X-CSRF-Token": cap_token},
+    )
+    assert seg_res.status_code == 200
+    assert len(seg_res.get_json()["segments"]) == 1
+
+    off_res = test_client.post(
+        "/api/ai/offers",
+        json={"margin_note": "Protect combos"},
+        headers={"X-CSRF-Token": cap_token},
+    )
+    assert off_res.status_code == 200
+    assert off_res.get_json()["offers"][0]["promo_code"] == "CHAI129"
+
+    monkeypatch.setattr("routes.ai.check_rate_limit", lambda _uid: False)
+    limited = test_client.post(
+        "/api/ai/campaigns",
+        json={"goal": "Another plan"},
+        headers={"X-CSRF-Token": cap_token},
+    )
+    assert limited.status_code == 429

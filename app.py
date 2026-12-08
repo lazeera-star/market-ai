@@ -3,6 +3,7 @@ import secrets
 import sqlite3
 from dotenv import load_dotenv
 from flask import Flask, render_template
+from routes.ai import ai_bp
 from routes.auth import auth_bp
 from routes.business import business_bp
 from services.db import close_db, get_db_path, init_db
@@ -34,6 +35,7 @@ def create_app(test_config: dict | None = None) -> Flask:
 
     app.register_blueprint(auth_bp)
     app.register_blueprint(business_bp)
+    app.register_blueprint(ai_bp)
 
     @app.errorhandler(sqlite3.Error)
     def handle_db_error(_err: sqlite3.Error):

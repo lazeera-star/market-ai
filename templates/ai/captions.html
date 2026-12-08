@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}Captions & Hashtags · MarketMate AI{% endblock %}
+
+{% block content %}
+<div class="workspace-grid">
+  <section class="card" aria-labelledby="captions-heading">
+    <h1 id="captions-heading">Captions &amp; Hashtags</h1>
+    <p class="muted">Generate English or Hindi social promos for any product in your catalog.</p>
+
+    {% if not business %}
+      <p class="flash flash-error">Complete your <a href="{{ url_for('business.profile') }}">Business Profile</a> and add a product first.</p>
+    {% else %}
+      <form
+        method="post"
+        action="{{ url_for('ai.generate_captions') }}"
+        data-ai-endpoint="{{ url_for('ai.generate_captions') }}"
+        data-ai-mode="captions"
+        data-target-id="captions-live"
+        class="stack-form"
+      >
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <div class="field">
+          <label for="cap-product">Product</label>
+          <select id="cap-product" name="product_id" required>
+            {% if products %}
+              {% for p in products %}
+                <option value="{{ p['id'] }}">{{ p['name'] }} (₹{{ p['price_inr'] }})</option>
+              {% endfor %}
+            {% else %}
+              <option value="">No products added yet</option>
+            {% endif %}
+          </select>
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <label for="cap-tone">Tone</label>
+            <select id="cap-tone" name="tone">
+              {% for t in tones %}
+                <option value="{{ t }}">{{ t }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="cap-lang">Language</label>
+            <select id="cap-lang" name="language">
+              {% for lang in languages %}
+                <option value="{{ lang }}">{{ lang }}</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+
+        <button type="submit" class="btn-primary" {% if not products %}disabled{% endif %}>Generate Captions</button>
+      </form>
+    {% endif %}
+  </section>
+
+  <section class="card" aria-labelledby="captions-results-heading">
+    <h2 id="captions-results-heading">Generated Output</h2>
+    <div id="captions-live" class="ai-results" aria-live="polite" aria-busy="false">
+      {% if saved_captions %}
+        {% for c in saved_captions[:3] %}
+          <article class="result-item">
+            <p class="result-meta">{{ c['product_name'] or 'Product' }} · {{ c['tone'] }} · {{ c['language'] }}</p>
+            <p class="result-body">{{ c['caption_text'] }}</p>
+            <p class="result-meta">{{ c['hashtags'] }}</p>
+          </article>
+        {% endfor %}
+      {% else %}
+        <p class="muted">Select a product, tone, and language to generate 3 captions and hashtags.</p>
+      {% endif %}
+    </div>
+  </section>
+</div>
+{% endblock %}

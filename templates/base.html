@@ -14,7 +14,11 @@
       <a class="brand" href="{{ url_for('business.index') }}">MarketMate AI</a>
       <nav aria-label="Primary navigation" class="main-nav">
         {% if session.get('user_id') %}
-          <a href="{{ url_for('business.profile') }}">Business Profile</a>
+          <a href="{{ url_for('business.profile') }}">Profile</a>
+          <a href="{{ url_for('ai.captions_page') }}">Captions</a>
+          <a href="{{ url_for('ai.campaigns_page') }}">7-Day Plan</a>
+          <a href="{{ url_for('ai.segments_page') }}">Segments</a>
+          <a href="{{ url_for('ai.offers_page') }}">Offers</a>
           <form method="post" action="{{ url_for('auth.logout') }}" class="inline-form">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <button type="submit" class="btn-secondary">Log Out</button>
@@ -46,5 +50,6 @@
       <p>MarketMate AI · Smart marketing assistant for Indian small businesses</p>
     </div>
   </footer>
+  <script src="{{ url_for('static', filename='js/ai_studio.js') }}" defer></script>
 </body>
 </html>

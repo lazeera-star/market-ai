@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}7-Day Campaign Plan · MarketMate AI{% endblock %}
+
+{% block content %}
+<div class="workspace-grid">
+  <section class="card" aria-labelledby="campaign-heading">
+    <h1 id="campaign-heading">7-Day Campaign Plan</h1>
+    <p class="muted">Build a day-by-day local marketing schedule for WhatsApp, Instagram, and walk-ins.</p>
+
+    {% if not business %}
+      <p class="flash flash-error">Complete your <a href="{{ url_for('business.profile') }}">Business Profile</a> first.</p>
+    {% else %}
+      <form
+        method="post"
+        action="{{ url_for('ai.generate_campaign') }}"
+        data-ai-endpoint="{{ url_for('ai.generate_campaign') }}"
+        data-ai-mode="campaigns"
+        data-target-id="campaign-live"
+        class="stack-form"
+      >
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <div class="field">
+          <label for="camp-goal">Campaign Goal or Occasion</label>
+          <textarea
+            id="camp-goal"
+            name="goal"
+            rows="3"
+            required
+            maxlength="200"
+            placeholder="e.g. Boost 4 PM weekday chai walk-ins by 25%"
+          ></textarea>
+        </div>
+
+        <button type="submit" class="btn-primary">Generate 7-Day Plan</button>
+      </form>
+    {% endif %}
+  </section>
+
+  <section class="card" aria-labelledby="campaign-results-heading">
+    <h2 id="campaign-results-heading">Campaign Schedule</h2>
+    <div id="campaign-live" class="ai-results" aria-live="polite" aria-busy="false">
+      {% if saved_plans %}
+        {% set latest = saved_plans[0] %}
+        <h3 class="result-title">{{ latest['title'] }}</h3>
+        {% for d in latest['days'] %}
+          <article class="result-item">
+            <p class="result-meta">{{ d.get('day', 'Day') }} · {{ d.get('channel', 'WhatsApp') }}</p>
+            <p class="result-body">{{ d.get('action', '') }}</p>
+          </article>
+        {% endfor %}
+      {% else %}
+        <p class="muted">Describe your campaign goal to generate a 7-day execution plan.</p>
+      {% endif %}
+    </div>
+  </section>
+</div>
+{% endblock %}
